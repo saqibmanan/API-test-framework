@@ -1,0 +1,73 @@
+name: API & UI Tests
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: [ "3.10", "3.11" ]
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run API tests (parallel)
+        env:
+          BASE_URL: ${{ secrets.BASE_URL || 'https://reqres.in' }}
+        run: |
+          pytest -m api -n auto \
+            --alluredir=allure-results \
+            --junitxml=junit.xml \
+            --html=reports/report.html --self-contained-html
+
+      - name: (Optional) Run UI smoke tests
+        if: ${{ env.UI_BASE_URL != '' }}
+        env:
+          UI_BASE_URL: ${{ secrets.UI_BASE_URL }}
+        run: |
+          pytest -m ui -n 0 --maxfail=1 \
+            --alluredir=allure-results-ui \
+            --html=reports/ui_report.html --self-contained-html || true
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports-${{ matrix.python-version }}
+          path: |
+            junit.xml
+            allure-results/
+            allure-results-ui/
+            reports/
+
+      - name: Email report (optional)
+        if: ${{ secrets.MAIL_HOST && secrets.MAIL_USER && secrets.MAIL_PASS && secrets.MAIL_TO }}
+        uses: dawidd6/action-send-mail@v3
+        with:
+          server_address: ${{ secrets.MAIL_HOST }}
+          server_port: 587
+          username: ${{ secrets.MAIL_USER }}
+          password: ${{ secrets.MAIL_PASS }}
+          subject: "CI Test Results - ${{ github.repository }} @ ${{ github.ref_name }}"
+          to: ${{ secrets.MAIL_TO }}
+          from: "CI Bot <${{ secrets.MAIL_USER }}>"
+          body: |
+            CI has completed. Download artifacts from the workflow run.
+            Branch: ${{ github.ref_name }}
+            Commit: ${{ github.sha }}

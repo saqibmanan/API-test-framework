@@ -1,0 +1,10 @@
+pytest>=8.0.0
+requests>=2.32.0
+pytest-xdist>=3.5.0
+pytest-html>=4.1.1
+allure-pytest>=2.13.5
+jsonschema>=4.22.0
+faker>=26.0.0
+python-dotenv>=1.0.1
+selenium>=4.23.1
+urllib3>=2.2.2
